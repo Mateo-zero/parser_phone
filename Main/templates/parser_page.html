@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Запуск парсера</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        html, body {
+            width: 100%;
+            height: 100%;
+            background-color: #696969;
+            font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .parser-container {
+            background-color: #C0C0C0;
+            border-radius: 28px;
+            padding: 40px;
+            max-width: 600px;
+            width: 90%;
+            box-shadow: 0 6px 16px rgba(0, 0, 0, 0.15);
+            text-align: center;
+        }
+        .parser-container h1 {
+            font-size: 24px;
+            color: #1e293b;
+            margin-bottom: 20px;
+        }
+        .parser-container .status {
+            font-size: 16px;
+            color: #2c3e4e;
+            margin-bottom: 20px;
+        }
+        .loader {
+            display: none;
+            margin: 20px auto;
+            width: 60px;
+            height: 60px;
+            border: 6px solid rgba(255, 255, 255, 0.3);
+            border-top: 6px solid #1e293b;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+        .loader.active {
+            display: block;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        .progress-bar {
+            display: none;
+            width: 100%;
+            height: 8px;
+            background: rgba(255, 255, 255, 0.3);
+            border-radius: 10px;
+            overflow: hidden;
+            margin: 15px 0;
+        }
+        .progress-bar.active {
+            display: block;
+        }
+        .progress-bar .fill {
+            height: 100%;
+            width: 0%;
+            background: #1e293b;
+            border-radius: 10px;
+            transition: width 0.3s ease;
+        }
+        .log-area {
+            display: none;
+            background: rgba(0, 0, 0, 0.05);
+            border-radius: 12px;
+            padding: 16px;
+            margin: 15px 0;
+            max-height: 200px;
+            overflow-y: auto;
+            text-align: left;
+            font-size: 13px;
+            font-family: monospace;
+            color: #1e293b;
+            border: 1px solid rgba(0, 0, 0, 0.05);
+        }
+        .log-area.active {
+            display: block;
+        }
+        .log-area .log-line {
+            padding: 3px 0;
+            border-bottom: 1px solid rgba(0, 0, 0, 0.03);
+        }
+        .log-area .log-line:last-child {
+            border-bottom: none;
+        }
+        .log-area .log-line.success {
+            color: #065f46;
+        }
+        .log-area .log-line.error {
+            color: #991b1b;
+        }
+        .log-area .log-line.info {
+            color: #1e40af;
+        }
+        .btn-group {
+            display: flex;
+            gap: 12px;
+            justify-content: center;
+            margin-top: 20px;
+            flex-wrap: wrap;
+        }
+        .btn {
+            padding: 12px 30px;
+            border-radius: 30px;
+            border: none;
+            font-size: 15px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: 0.15s;
+        }
+        .btn-primary {
+            background: #1e293b;
+            color: white;
+        }
+        .btn-primary:hover:not(:disabled) {
+            background: #0f172a;
+        }
+        .btn-primary:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        .btn-secondary {
+            background: rgba(255, 255, 255, 0.5);
+            color: #1e293b;
+        }
+        .btn-secondary:hover {
+            background: rgba(255, 255, 255, 0.8);
+        }
+        .btn-success {
+            background: #065f46;
+            color: white;
+        }
+        .btn-success:hover {
+            background: #044e3a;
+        }
+        .btn-danger {
+            background: #991b1b;
+            color: white;
+        }
+        .btn-danger:hover {
+            background: #7f1616;
+        }
+        .result-info {
+            display: none;
+            padding: 16px;
+            border-radius: 12px;
+            margin-top: 15px;
+            background: rgba(255, 255, 255, 0.3);
+        }
+        .result-info.active {
+            display: block;
+        }
+        .result-info.success {
+            border-left: 4px solid #065f46;
+        }
+        .result-info.error {
+            border-left: 4px solid #991b1b;
+        }
+        .result-info .count {
+            font-size: 28px;
+            font-weight: 700;
+            color: #1e293b;
+        }
+        .back-link {
+            display: inline-block;
+            margin-top: 15px;
+            color: #1e293b;
+            text-decoration: none;
+            font-weight: 500;
+            opacity: 0.6;
+            transition: 0.15s;
+        }
+        .back-link:hover {
+            opacity: 1;
+        }
+    </style>
+</head>
+<body>
+    <div class="parser-container">
+        <h1>🔄 Запуск парсера</h1>
+
+        <div class="status" id="statusText">Нажмите "Запустить" для начала</div>
+
+        <div class="loader" id="loader"></div>
+
+        <div class="progress-bar" id="progressBar">
+            <div class="fill" id="progressFill"></div>
+        </div>
+
+        <div class="log-area" id="logArea"></div>
+
+        <div class="result-info" id="resultInfo">
+            <div class="count" id="resultCount">0</div>
+            <div style="font-size: 14px; color: #2c3e4e;" id="resultMessage">Записей добавлено</div>
+        </div>
+
+        <div class="btn-group">
+            <button class="btn btn-primary" id="startBtn" onclick="startParser()">🚀 Запустить</button>
+            <button class="btn btn-secondary" onclick="window.location.href='/'">🏠 На главную</button>
+        </div>
+
+        <div style="margin-top: 15px;">
+            <button class="btn btn-secondary" onclick="clearLog()" style="padding: 6px 16px; font-size: 12px;">🗑️ Очистить лог</button>
+        </div>
+
+        <a href="/" class="back-link">← Вернуться к списку телефонов</a>
+    </div>
+
+    <script>
+        let isRunning = false;
+        let eventSource = null;
+
+        function startParser() {
+            if (isRunning) return;
+            isRunning = true;
+
+            const startBtn = document.getElementById('startBtn');
+            startBtn.disabled = true;
+            startBtn.textContent = '⏳ Выполняется...';
+
+            document.getElementById('loader').classList.add('active');
+            document.getElementById('statusText').textContent = '🔄 Запуск парсера...';
+            document.getElementById('progressBar').classList.add('active');
+            document.getElementById('resultInfo').classList.remove('active');
+            document.getElementById('resultInfo').className = 'result-info';
+
+            // Очищаем старый лог
+            // document.getElementById('logArea').innerHTML = '';
+            document.getElementById('logArea').classList.add('active');
+
+            addLog('info', '🚀 Запуск парсера...');
+
+            // Используем EventSource для получения прогресса
+            if (eventSource) {
+                eventSource.close();
+            }
+
+            eventSource = new EventSource('/parser/status/');
+
+            eventSource.onmessage = function(event) {
+                try {
+                    const data = JSON.parse(event.data);
+                    console.log('Получены данные:', data);
+
+                    if (data.type === 'progress') {
+                        const percent = data.percent || 0;
+                        document.getElementById('progressFill').style.width = percent + '%';
+                        document.getElementById('statusText').textContent = data.message || `Выполняется... ${percent}%`;
+                    }
+
+                    if (data.type === 'log') {
+                        addLog(data.level || 'info', data.message);
+                    }
+
+                    if (data.type === 'complete') {
+                        finishParser(true, data.message, data.count);
+                    }
+
+                    if (data.type === 'error') {
+                        finishParser(false, data.message);
+                    }
+                } catch (e) {
+                    console.error('Ошибка парсинга данных:', e);
+                }
+            };
+
+            eventSource.onerror = function() {
+                // Если EventSource закрылся, пробуем восстановить
+                console.log('EventSource закрыт');
+                if (isRunning) {
+                    // Пробуем переподключиться через 3 секунды
+                    setTimeout(() => {
+                        if (isRunning) {
+                            addLog('error', '⏳ Ожидание ответа от сервера...');
+                        }
+                    }, 3000);
+                }
+            };
+
+            // Запускаем парсер
+            fetch('/parser/run/', {
+                method: 'POST',
+                headers: {
+                    'X-CSRFToken': getCookie('csrftoken'),
+                },
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.status === 'error') {
+                    finishParser(false, data.message);
+                }
+            })
+            .catch(error => {
+                console.error('Ошибка запуска:', error);
+                finishParser(false, 'Ошибка запуска парсера');
+            });
+        }
+
+        function finishParser(success, message, count) {
+            isRunning = false;
+
+            const startBtn = document.getElementById('startBtn');
+            startBtn.disabled = false;
+            startBtn.textContent = '🚀 Запустить';
+
+            document.getElementById('loader').classList.remove('active');
+            document.getElementById('progressBar').classList.remove('active');
+
+            const resultInfo = document.getElementById('resultInfo');
+            resultInfo.classList.add('active');
+            resultInfo.className = 'result-info ' + (success ? 'success' : 'error');
+
+            document.getElementById('resultCount').textContent = count || 0;
+            document.getElementById('resultMessage').textContent = success ? '✅ ' + message : '❌ ' + message;
+
+            document.getElementById('statusText').textContent = success ? '✅ Парсер завершен!' : '❌ Ошибка';
+
+            addLog(success ? 'success' : 'error', message);
+
+            if (eventSource) {
+                eventSource.close();
+                eventSource = null;
+            }
+
+            // Проверяем, есть ли результат
+            if (success && count > 0) {
+                setTimeout(() => {
+                    if (confirm(`✅ Добавлено ${count} записей! Перейти к списку?`)) {
+                        window.location.href = '/';
+                    }
+                }, 1000);
+            }
+        }
+
+        function addLog(level, message) {
+            const logArea = document.getElementById('logArea');
+            const line = document.createElement('div');
+            line.className = 'log-line ' + level;
+            const time = new Date().toLocaleTimeString();
+            line.textContent = `[${time}] ${message}`;
+            logArea.appendChild(line);
+            logArea.scrollTop = logArea.scrollHeight;
+        }
+
+        function clearLog() {
+            document.getElementById('logArea').innerHTML = '';
+        }
+
+        function getCookie(name) {
+            let cookieValue = null;
+            if (document.cookie && document.cookie !== '') {
+                const cookies = document.cookie.split(';');
+                for (let i = 0; i < cookies.length; i++) {
+                    const cookie = cookies[i].trim();
+                    if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                        cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                        break;
+                    }
+                }
+            }
+            return cookieValue;
+        }
+
+        // При закрытии страницы закрываем EventSource
+        window.addEventListener('beforeunload', function() {
+            if (eventSource) {
+                eventSource.close();
+            }
+        });
+    </script>
+</body>
+</html>
